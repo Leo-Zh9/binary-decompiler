@@ -150,4 +150,4 @@ For the best hackathon demo:
 
 ## Authors
 
-Built at UofTHacks 13
+Built at UofTHacks 13 by Leo Zhang, Sean Zhao, and Lukas Li
