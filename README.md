@@ -1,153 +1,73 @@
-# Alias - AI-Powered Binary Analysis
+# Alias — AI-Assisted Binary Decompiler
 
-Transform executables into readable C code using Ghidra and Gemini AI.
+**Best Cybersecurity Hack (1Password track), UofTHacks 13**
 
-Built for **UofTHacks 13**.
+Upload a Windows (PE) or Linux (ELF) executable and get readable C back. Alias
+runs Ghidra's decompiler, filters out library and runtime code so only the
+developer's own functions remain, then uses LLMs to turn Ghidra's pseudo-C
+into clean, commented C — shown side by side with the original output.
 
-![Alias Demo](https://via.placeholder.com/800x400?text=Alias+Demo)
+## How it works
 
-## Features
-
-- **Drag-and-Drop Upload**: Simply drag your `.exe` or ELF binary onto the page
-- **Chrome Extension**: Automatically intercepts downloaded executables for analysis
-- **Real-time Progress**: Watch the decompilation process with live console output
-- **Two-Pass AI Refactoring**: Gemini 3 Pro fixes logic, Gemini Flash improves readability
-- **Split View Comparison**: See the raw vs. refactored code side-by-side
-- **Export**: Download the clean, refactored code as a `.c` file
-
-## Tech Stack
-
-- **Frontend**: Next.js 14, TailwindCSS, Monaco Editor, Framer Motion
-- **Backend**: Python FastAPI
-- **Decompiler**: PyGhidra (Ghidra's Python bindings)
-- **AI**: Google Gemini 3 Pro + Gemini Flash (two-pass refactoring)
-
-## Quick Start
-
-### Prerequisites
-
-- Node.js 18+
-- Python 3.10+
-- Java 17+ (for Ghidra)
-- Ghidra 11.x installed
-
-### Environment Setup
-
-1. Clone the repository:
-```bash
-git clone https://github.com/yourusername/uofthacks13.git
-cd uofthacks13
+```
+ binary ──▶ FastAPI ──▶ PyGhidra auto-analysis ──▶ user-function filter ──▶ LLM refactor ──▶ split view
+ (upload or            (background job,          (drops libc/STL/CRT,       │
+  Chrome extension)     live progress + logs)     thunks, trivial stubs)    ├─ default: LLM4Decompile-9B on Modal GPU
+                                                                            └─ Gemini mode: Pro (logic) → Flash (readability)
 ```
 
-2. Set up environment variables:
-```bash
-# Create .env file in server directory
-echo "GEMINI_API_KEY=your-gemini-api-key-here" > server/.env
-echo "GHIDRA_INSTALL_DIR=/path/to/ghidra" >> server/.env
-```
+1. **Decompile.** PyGhidra loads the binary and decompiles every function to pseudo-C. Binaries are only analyzed statically and are never executed.
+2. **Filter.** Heuristics remove external/thunk functions, known C/C++ runtime and STL symbols, and trivial stubs, so the model spends its budget on code a person actually wrote.
+3. **Refactor.** Each function is rewritten by either:
+   - **LLM4Decompile-9B** (a model trained on Ghidra output) on a Modal cloud GPU, or
+   - **Two-pass Gemini**: Gemini Pro fixes control flow and data structures, then Gemini Flash renames variables and adds comments.
+4. **Review.** The UI streams progress and logs, shows raw vs. refactored code in a Monaco split view, can flag malware indicators (keyloggers, backdoors, etc.), and exports the result as a `.c` file.
 
-### Running the Backend
+A **Chrome extension** can intercept downloaded executables and send them straight to Alias for analysis.
+
+## Tech stack
+
+| Layer      | Tools |
+|------------|-------|
+| Frontend   | Next.js, TypeScript, Tailwind CSS, Monaco Editor |
+| Backend    | Python, FastAPI (background jobs), PyGhidra |
+| Models     | LLM4Decompile-9B (llama.cpp on Modal GPUs), Gemini Pro + Flash |
+| Deployment | Docker Compose (non-root containers, tmpfs scratch space), Caddy |
+
+## Quick start
+
+Requires Python 3.10+, Node 18+, Java 17+, Ghidra 11.x, and a Gemini API key.
 
 ```bash
+git clone https://github.com/Leo-Zh9/Static_Binary_Decompiler_Framework.git
+cd Static_Binary_Decompiler_Framework
+
+# backend
 cd server
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: .\venv\Scripts\activate
-
-# Install dependencies
+echo "GEMINI_API_KEY=your-key" > .env
+echo "GHIDRA_INSTALL_DIR=/path/to/ghidra" >> .env
 pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
 
-# Run the server
-uvicorn main:app --reload --host 0.0.0.0 --port 8000
+# frontend (new terminal)
+cd client && npm install && npm run dev   # http://localhost:3000
 ```
 
-### Running the Frontend
+Or run everything in containers: `docker compose up --build`.
 
-```bash
-cd client
+To use the LLM4Decompile path, deploy the model with `modal deploy modal_app.py`
+and set `MODAL_ENDPOINT_URL` in `server/.env`. See
+[`vertex-llama-server/`](vertex-llama-server/) for an alternative Vertex AI deployment.
 
-# Install dependencies
-npm install
-
-# Run development server
-npm run dev
-```
-
-Visit `http://localhost:3000` in your browser.
-
-## Docker Deployment
-
-For production deployment with sandboxed binary analysis:
-
-```bash
-# Set your Gemini API key
-export GEMINI_API_KEY=your-gemini-api-key-here
-
-# Build and run with Docker Compose
-docker-compose up --build
-```
-
-## Project Structure
-
-```
-uofthacks13/
-├── client/                    # Next.js frontend
-│   ├── app/
-│   │   ├── page.tsx          # Main page
-│   │   ├── layout.tsx        # Root layout
-│   │   └── globals.css       # Cyberpunk theme styles
-│   ├── components/
-│   │   ├── FileDropzone.tsx  # Drag-drop upload
-│   │   ├── ProgressStepper.tsx
-│   │   ├── ConsoleStream.tsx
-│   │   └── CodeViewer.tsx    # Monaco split view
-│   └── lib/
-│       └── api.ts            # API client
-├── server/                    # FastAPI backend
-│   ├── main.py               # FastAPI app
-│   ├── routers/
-│   │   └── decompile.py      # Upload & job endpoints
-│   ├── services/
-│   │   ├── ghidra_service.py # PyGhidra integration
-│   │   └── ai_service.py     # GPT-4o refactoring
-│   └── models/
-│       └── schemas.py        # Pydantic models
-└── docker-compose.yml        # Production deployment
-```
-
-## API Endpoints
+## API
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/upload` | POST | Upload a binary file for decompilation |
-| `/api/job/{id}` | GET | Get job status and logs |
-| `/api/job/{id}/result` | GET | Get decompilation results |
-
-## Security
-
-- Binaries are **never executed**, only analyzed
-- Uploaded files are deleted after processing
-- Docker containers run with minimal privileges
-- Rate limiting on upload endpoint
-
-## How It Works
-
-1. **Upload**: User uploads a PE (.exe) or ELF binary
-2. **Analyze**: PyGhidra loads and auto-analyzes the binary
-3. **Decompile**: Each user-written function is decompiled to pseudo-C (library functions are filtered out)
-4. **Refactor (Two-Pass)**:
-   - **Pass 1 (Gemini 3 Pro)**: Fixes control flow, reconstructs data structures, corrects logic
-   - **Pass 2 (Gemini Flash)**: Renames variables, improves readability, adds comments
-5. **Display**: Split view shows before/after comparison
-
-## Demo Tips
-
-For the best hackathon demo:
-1. Use a small, simple binary (< 1MB)
-2. Pre-upload a sample binary to show the full flow
-3. Have the split view ready to show the transformation
+| `/api/upload` | POST | Upload a binary; starts a background decompilation job |
+| `/api/job/{id}` | GET | Job status, progress, and logs |
+| `/api/job/{id}/result` | GET | Raw and refactored code |
+| `/api/analyze-malware` | POST | LLM scan of decompiled code for malicious patterns |
 
 ## Authors
 
-Built at UofTHacks 13 by Leo Zhang, Sean Zhao, and Lukas Li
+Built at UofTHacks 13 by Leo Zhang, Sean Zhao, and Lukas Li.
