@@ -1,4 +1,4 @@
-# Alias — AI-Assisted Binary Decompiler
+# Binary Decompiler
 
 **Best Cybersecurity Hack (1Password track), UofTHacks 13**
 
@@ -39,8 +39,8 @@ A **Chrome extension** can intercept downloaded executables and send them straig
 Requires Python 3.10+, Node 18+, Java 17+, Ghidra 11.x, and a Gemini API key.
 
 ```bash
-git clone https://github.com/Leo-Zh9/Static_Binary_Decompiler_Framework.git
-cd Static_Binary_Decompiler_Framework
+git clone https://github.com/Leo-Zh9/binary-decompiler.git
+cd binary-decompiler
 
 # backend
 cd server
